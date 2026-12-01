@@ -11,17 +11,14 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . /app
 
-# Create log / config / backup locations.
-RUN mkdir -p /var/log/notesapp /app/backups \
-    && printf 'DB_PASSWORD=notesapp_pg_pw_2024\nJWT_SECRET=s3cr3t\n' > /app/config.env \
-    && printf '%s\n' '-- nightly dump of users table' \
-        'admin:admin123:admin' 'prof.turing:teach123:teacher' > /app/backups/users_backup.sql \
+# Class 12 fix: no secrets baked into the image (removed /app/config.env with
+# DB_PASSWORD/JWT_SECRET and /app/backups/users_backup.sql with admin:admin123),
+# no world-writable files, and run as a non-root user.
+RUN useradd -m notesapp \
+    && mkdir -p /var/log/notesapp \
     && touch /var/log/notesapp/app.log \
-    && chmod -R 0777 /var/log/notesapp /app/backups \
-    && chmod 0666 /app/config.env
-
-# Fixed: Create non-root user and switch to it
-RUN useradd -m notesapp
+    && chown -R notesapp:notesapp /var/log/notesapp \
+    && chmod 0750 /var/log/notesapp
 USER notesapp
 
 EXPOSE 5000

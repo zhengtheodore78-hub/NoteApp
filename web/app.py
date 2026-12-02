@@ -207,12 +207,35 @@ def index():
     return redirect(url_for("login"))
 
 
+# --- Login attempt counter (flaw #5: rate limiting) ---
+MAX_TRIES = 5         # wrong tries allowed for one account...
+MAX_TRIES_IP = 20     # ...and for one address (many people share one address)
+WINDOW = 60           # ...in this many seconds
+_tries = {}           # key -> the times of the recent wrong tries
+
+
+def recent_tries(key):
+    """The wrong tries for this key in the last WINDOW seconds."""
+    now = time.time()
+    _tries[key] = [t for t in _tries.get(key, []) if now - t < WINDOW]
+    return _tries[key]
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     error = None
     if request.method == "POST":
         username = request.form.get("username", "")
         password = request.form.get("password", "")
+
+        # Flaw #5 fix: refuse once a key has too many recent wrong tries.
+        user_key = "user:" + username
+        ip_key = "ip:" + request.remote_addr
+        if (len(recent_tries(user_key)) >= MAX_TRIES
+                or len(recent_tries(ip_key)) >= MAX_TRIES_IP):
+            log(f"login blocked username={username!r}")
+            error = "Too many attempts. Wait one minute."
+            return render_template("login.html", error=error), 429
         
         conn = get_db()
         cur = conn.cursor()
@@ -272,6 +295,8 @@ def login():
             return redirect(url_for("index"))
         if not error:
             error = "Invalid credentials."
+        recent_tries(user_key).append(time.time())
+        recent_tries(ip_key).append(time.time())
         log(f"login failure username={username!r}")
     return render_template("login.html", error=error)
 

@@ -18,3 +18,7 @@ nginx/certs/*.key
 nginx/certs/*.pfx
 nginx/certs/*.crt
 nginx/certs/*.pem
+passwords.txt
+guess.py
+spray.py
+users.txt
